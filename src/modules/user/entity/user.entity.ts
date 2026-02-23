@@ -5,69 +5,100 @@ import {
   BeforeUpdate,
   Column,
   Entity,
+  ManyToOne,
   OneToMany,
   Unique,
 } from 'typeorm';
-import { IsEmail, IsNotEmpty } from 'class-validator';
 import * as bcrypt from 'bcrypt';
 import { PointRecord } from '../../../modules/point-record/entity/point-record.entity';
+import { Company } from '../../company/entity/company.entity';
+import { Team } from '../../team/entity/team.entity';
+import { UserTypeEnum } from '../enum/user-type';
+export { UserTypeEnum };
 
-export enum UserTypeEnum {
-  SUPER_ADMIN = 'super_admin',
-  COMPANY_ADMIN = 'company_admin',
-  TEAM_ADMIN = 'team_admin',
-  COLLABORATOR = 'collaborator',
-  FREE_TRIAL = 'free_trial',
-}
-
-@Entity()
-@Unique(['email', 'cpf'])
+@Entity('user')
+@Unique(['email', 'document'])
 export class User extends BaseCollection {
-  @ApiProperty()
-  @Column()
-  @IsEmail()
+  @ApiProperty({
+    description: 'Email do usuário',
+    example: 'email@example.com',
+  })
+  @Column({ type: 'varchar' })
   email: string;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Senha do usuário', example: 'password123' })
   @Column({ default: null, select: false })
   password: string;
 
-  @ApiProperty()
-  @Column({ length: 150 })
-  @IsNotEmpty()
+  @ApiProperty({ description: 'Nome do usuário', example: 'Arthur Gomes' })
+  @Column({ type: 'varchar' })
   name: string;
 
-  @ApiProperty()
-  @Column({ length: 14 })
-  @IsNotEmpty()
-  cpf: string;
+  @ApiProperty({
+    description: 'Documento do usuário',
+    example: '123.456.789-00',
+  })
+  @Column({ type: 'varchar', unique: true })
+  document: string;
 
-  @ApiProperty()
+  @ApiProperty({
+    description: 'Data de nascimento do usuário',
+    example: '2001-01-01',
+  })
   @Column({ type: 'date' })
-  @IsNotEmpty()
   birthDate: Date;
 
-  @ApiProperty()
-  @Column({ length: 20 })
-  @IsNotEmpty()
+  @ApiProperty({
+    description: 'Telefone do usuário',
+    example: '(31) 99999-9999',
+  })
+  @Column({ type: 'varchar' })
   phone: string;
 
-  @ApiProperty()
-  @Column({ type: 'bool', name: 'blockedUser', default: false })
-  @IsNotEmpty()
+  @ApiProperty({
+    description: 'Indica se o usuário está bloqueado',
+    example: false,
+  })
+  @Column({ type: 'bool', default: false })
   blockedUser: boolean;
 
-  @ApiProperty()
+  @ApiProperty({
+    description: 'Tipo do usuário',
+    example: UserTypeEnum.FREE_TRIAL,
+  })
   @Column({
     type: 'enum',
     enum: UserTypeEnum,
     default: UserTypeEnum.FREE_TRIAL,
   })
-  @IsNotEmpty()
   userType: UserTypeEnum;
 
+  @ApiProperty({ description: 'ID da empresa', example: 'uuid' })
+  @Column({ type: 'varchar', nullable: true })
+  companyId: string | null;
+
+  @ApiProperty({ description: 'ID do time', example: 'uuid' })
+  @Column({ type: 'varchar', nullable: true })
+  teamId: string | null;
+
+  @ApiProperty({
+    description: 'Foto do usuário',
+    example: 'https://example.com/image.jpg',
+  })
+  @Column({ type: 'varchar', nullable: true })
+  photo: string | null;
+
+  @ApiProperty({ description: 'Registros de ponto do usuário' })
   @OneToMany(() => PointRecord, (pointRecord) => pointRecord.user)
   pointRecords: PointRecord[];
+
+  @ApiProperty({ description: 'Empresa associada ao usuário' })
+  @ManyToOne(() => Company, { nullable: true })
+  company: Company;
+
+  @ApiProperty({ description: 'Time associado ao usuário' })
+  @ManyToOne(() => Team, { nullable: true })
+  team: Team;
 
   @BeforeInsert()
   @BeforeUpdate()

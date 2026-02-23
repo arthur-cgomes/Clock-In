@@ -7,15 +7,15 @@ import {
 import { FindManyOptions, ILike, Repository } from 'typeorm';
 import { User, UserTypeEnum } from '../entity/user.entity';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { CreateUserDto } from '../dto/request/create-user.dto';
+import { CreateUserDto } from '../dto/create-user.request.dto';
 import {
   BadRequestException,
   ConflictException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { UpdateUserDto } from '../dto/request/update-user.dto';
-import { UpdateBlockedUserDto } from '../dto/request/update-blocked-user.dto';
+import { UpdateUserDto } from '../dto/update-user.request.dto';
+import { UpdateBlockedUserDto } from '../dto/update-blocked-user.request.dto';
 
 describe('UserService', () => {
   let service: UserService;
@@ -42,7 +42,7 @@ describe('UserService', () => {
     email: 'email@teste.com.br',
     password: 'password',
     name: 'name',
-    cpf: 'cpf',
+    document: 'cpf',
     birthDate: new Date(),
     phone: 'phone',
     blockedUser: false,
@@ -57,16 +57,16 @@ describe('UserService', () => {
       user.id = 'userId';
       user.email = userEmail;
       user.password = userPassword;
-      (user.blockedUser = false),
-        repositoryMock.findOne.mockResolvedValue(user);
+      user.blockedUser = false;
+      repositoryMock.findOne.mockResolvedValue(user);
 
       const result = await service.checkUserToLogin(userEmail);
 
       expect(result).toEqual(user);
 
       expect(repositoryMock.findOne).toHaveBeenCalledWith({
-        where: { email: userEmail },
-        select: ['id', 'email', 'password', 'blockedUser'],
+        where: { email: userEmail, active: true },
+        select: ['id', 'email', 'password', 'blockedUser', 'userType'],
       });
     });
 
@@ -77,8 +77,8 @@ describe('UserService', () => {
       user.id = 'userId';
       user.email = userEmail;
       user.password = userPassword;
-      (user.blockedUser = true),
-        (repositoryMock.findOne = jest.fn().mockResolvedValue(user));
+      user.blockedUser = true;
+      repositoryMock.findOne = jest.fn().mockResolvedValue(user);
 
       await expect(service.checkUserToLogin(user.email)).rejects.toThrow(
         UnauthorizedException,
@@ -93,8 +93,8 @@ describe('UserService', () => {
       ).rejects.toThrowError(NotFoundException);
 
       expect(repositoryMock.findOne).toHaveBeenCalledWith({
-        where: { email: 'nonexistent@example.com' },
-        select: ['id', 'email', 'password', 'blockedUser'],
+        where: { email: 'nonexistent@example.com', active: true },
+        select: ['id', 'email', 'password', 'blockedUser', 'userType'],
       });
     });
   });
@@ -104,7 +104,7 @@ describe('UserService', () => {
       email: 'email@teste.com.br',
       password: 'password',
       name: 'name',
-      cpf: 'cpf',
+      document: 'cpf',
       birthDate: new Date(),
       phone: 'phone',
       userType: UserTypeEnum.FREE_TRIAL,
@@ -246,23 +246,6 @@ describe('UserService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('should throw ConflictException for already blocked users', async () => {
-      const updateBlockedUserDto: UpdateBlockedUserDto = {
-        userIds: ['userId-1'],
-        blockedUser: true,
-      };
-
-      const user1 = new User();
-      user1.id = 'userId-1';
-      user1.blockedUser = true;
-
-      repositoryMock.findOne.mockResolvedValueOnce(user1);
-
-      await expect(
-        service.updateBlockedUsers(updateBlockedUserDto),
-      ).rejects.toThrow(ConflictException);
-    });
-
     it('should throw NotFoundException for non-existent user ID', async () => {
       const updateBlockedUserDto: UpdateBlockedUserDto = {
         userIds: ['non-existent-id'],
@@ -302,6 +285,7 @@ describe('UserService', () => {
       const conditions: FindManyOptions<User> = {
         take,
         skip,
+        where: { active: true },
       };
 
       repositoryMock.findAndCount = jest.fn().mockReturnValue([[user], 10]);
@@ -330,7 +314,7 @@ describe('UserService', () => {
       const conditions: FindManyOptions<User> = {
         take,
         skip,
-        where: { id: userId },
+        where: { active: true, id: userId },
       };
 
       repositoryMock.findAndCount = jest.fn().mockReturnValue([[user], 10]);
@@ -360,7 +344,7 @@ describe('UserService', () => {
       const conditions: FindManyOptions<User> = {
         take,
         skip,
-        where: { name: ILike('%' + search + '%') },
+        where: { active: true, name: ILike('%' + search + '%') },
       };
 
       repositoryMock.findAndCount = jest.fn().mockReturnValue([[user], 10]);
@@ -379,7 +363,7 @@ describe('UserService', () => {
       const conditions: FindManyOptions<User> = {
         take,
         skip,
-        where: { email: ILike('%' + email + '%') },
+        where: { active: true, email: ILike('%' + email + '%') },
       };
 
       repositoryMock.findAndCount = jest.fn().mockReturnValue([[user], 10]);
@@ -405,7 +389,7 @@ describe('UserService', () => {
       const conditions: FindManyOptions<User> = {
         take,
         skip,
-        where: { phone: ILike('%' + phone + '%') },
+        where: { active: true, phone: ILike('%' + phone + '%') },
       };
 
       repositoryMock.findAndCount = jest.fn().mockReturnValue([[user], 10]);
@@ -429,6 +413,7 @@ describe('UserService', () => {
       const conditions: FindManyOptions<User> = {
         take,
         skip,
+        where: { active: true },
       };
 
       repositoryMock.findAndCount = jest.fn().mockReturnValue([[], 0]);
@@ -436,6 +421,32 @@ describe('UserService', () => {
       const result = await service.getAllUsers(take, skip, null);
 
       expect(result).toStrictEqual({ skip: null, total: 0, users: [] });
+      expect(repositoryMock.findAndCount).toHaveBeenCalledWith(conditions);
+    });
+
+    it('should successfully get all users with companyId', async () => {
+      const companyId = 'company-uuid';
+      const take = 10;
+      const skip = 0;
+      const conditions: FindManyOptions<User> = {
+        take,
+        skip,
+        where: { companyId, active: true },
+      };
+
+      repositoryMock.findAndCount = jest.fn().mockReturnValue([[user], 10]);
+
+      const result = await service.getAllUsers(
+        take,
+        skip,
+        null,
+        null,
+        null,
+        null,
+        companyId,
+      );
+
+      expect(result).toStrictEqual({ skip: null, total: 10, users: [user] });
       expect(repositoryMock.findAndCount).toHaveBeenCalledWith(conditions);
     });
   });

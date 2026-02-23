@@ -2,68 +2,44 @@ import { ApiProperty } from '@nestjs/swagger';
 import { BaseCollection } from '../../../common/entity/base.entity';
 import { BeforeInsert, Column, Entity, ManyToOne } from 'typeorm';
 import { User } from '../../../modules/user/entity/user.entity';
-import {
-  IsDate,
-  IsEnum,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-} from 'class-validator';
+import { IsEnum } from 'class-validator';
+import { PointRecordEnum } from '../enum/point-record.enum';
+export { PointRecordEnum };
+import { PointRecordJustificationEnum } from '../enum/point-record-justification.enum';
+export { PointRecordJustificationEnum };
 
-export enum PointRecordEnum {
-  PROHIBITED = 'prohibited',
-  BREAK = 'break',
-  RETURN = 'return',
-  EXIT = 'exit',
-}
-
-export enum PointRecordJustificationEnum {
-  ADJUST_TIME = 'adjust_time',
-  CERTIFICATE = 'certificate',
-  DELAY = 'delay',
-  LACK = 'lack',
-  HOLIDAY = 'holiday',
-  VACATION = 'vacation',
-  DAY_OFF = 'day_off',
-  RECORD = 'record',
-}
-
-@Entity()
+@Entity('point_record')
 export class PointRecord extends BaseCollection {
-  @ApiProperty()
+  @ApiProperty({ enum: PointRecordEnum })
   @Column({
     type: 'enum',
     enum: PointRecordEnum,
     default: PointRecordEnum.PROHIBITED,
   })
-  @IsNotEmpty()
   @IsEnum(PointRecordEnum)
   pointRecordType: PointRecordEnum;
 
-  @ApiProperty()
+  @ApiProperty({ enum: PointRecordJustificationEnum })
   @Column({
     type: 'enum',
     enum: PointRecordJustificationEnum,
     default: PointRecordJustificationEnum.RECORD,
   })
-  @IsOptional()
   @IsEnum(PointRecordJustificationEnum)
   justificationType: PointRecordJustificationEnum;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Data e hora do registro de ponto' })
   @Column({
     type: 'timestamp',
     default: () => 'CURRENT_TIMESTAMP',
   })
-  @IsDate()
   dateTime: Date;
 
-  @ApiProperty()
-  @Column()
-  @IsNotEmpty()
-  @IsString()
+  @ApiProperty({ description: 'ID do usuário associado ao registro de ponto' })
+  @Column({ type: 'varchar' })
   userId: string;
 
+  @ApiProperty({ description: 'Usuário associado ao registro de ponto' })
   @ManyToOne(() => User, (user) => user.pointRecords)
   user: User;
 

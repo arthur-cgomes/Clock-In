@@ -8,11 +8,11 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { User, UserTypeEnum } from './entity/user.entity';
 import { FindManyOptions, ILike, Repository } from 'typeorm';
-import { CreateUserDto } from './dto/request/create-user.dto';
-import { UpdateUserDto } from './dto/request/update-user.dto';
-import { GetAllUsersResponseDto } from './dto/response/get-all-user-response.dto';
-import { UpdateUserTypeDto } from './dto/request/update-userType.dto';
-import { UpdateBlockedUserDto } from './dto/request/update-blocked-user.dto';
+import { CreateUserDto } from './dto/create-user.request.dto';
+import { UpdateUserDto } from './dto/update-user.request.dto';
+import { GetAllUsersResponseDto } from './dto/get-all-users.response.dto';
+import { UpdateUserTypeDto } from './dto/update-user-type.request.dto';
+import { UpdateBlockedUserDto } from './dto/update-blocked-user.request.dto';
 
 @Injectable()
 export class UserService {
@@ -22,8 +22,8 @@ export class UserService {
 
   async checkUserToLogin(email: string): Promise<User> {
     const user = await this.userRepository.findOne({
-      where: { email },
-      select: ['id', 'email', 'password', 'blockedUser'],
+      where: { email, active: true },
+      select: ['id', 'email', 'password', 'blockedUser', 'userType'],
     });
 
     if (!user) throw new NotFoundException('user with this email not found');
@@ -37,7 +37,10 @@ export class UserService {
 
   public async createUser(createUserDto: CreateUserDto): Promise<User> {
     const checkUser = await this.userRepository.findOne({
-      where: [{ email: createUserDto.email }, { cpf: createUserDto.cpf }],
+      where: [
+        { email: createUserDto.email, active: true },
+        { document: createUserDto.document, active: true },
+      ],
     });
 
     if (checkUser) {
@@ -116,7 +119,7 @@ export class UserService {
 
   public async getUserById(userId: string): Promise<User> {
     const user = await this.userRepository.findOne({
-      where: { id: userId },
+      where: { id: userId, active: true },
     });
 
     if (!user) {
@@ -133,26 +136,32 @@ export class UserService {
     search?: string,
     email?: string,
     phone?: string,
+    companyId?: string,
   ): Promise<GetAllUsersResponseDto> {
     const conditions: FindManyOptions<User> = {
       take,
       skip,
+      where: { active: true },
     };
 
     if (userId) {
-      conditions.where = { id: userId };
+      conditions.where = { id: userId, active: true };
     }
 
     if (search) {
-      conditions.where = { name: ILike('%' + search + '%') };
+      conditions.where = { name: ILike('%' + search + '%'), active: true };
     }
 
     if (email) {
-      conditions.where = { email: ILike('%' + email + '%') };
+      conditions.where = { email: ILike('%' + email + '%'), active: true };
     }
 
     if (phone) {
-      conditions.where = { phone: ILike('%' + phone + '%') };
+      conditions.where = { phone: ILike('%' + phone + '%'), active: true };
+    }
+
+    if (companyId) {
+      conditions.where = { companyId, active: true };
     }
 
     const [users, count] = await this.userRepository.findAndCount(conditions);
@@ -169,7 +178,9 @@ export class UserService {
   public async deleteUser(userId: string): Promise<string> {
     const user = await this.getUserById(userId);
 
-    await this.userRepository.remove(user);
+    user.deleteAt = new Date().toISOString();
+    user.active = false;
+    await this.userRepository.save(user);
 
     return 'user deleted successfully';
   }

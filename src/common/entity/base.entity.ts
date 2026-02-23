@@ -1,29 +1,53 @@
-import {
-  CreateDateColumn,
-  UpdateDateColumn,
-  BaseEntity,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDate } from 'class-validator';
+import {
+  BaseEntity,
+  Column,
+  CreateDateColumn,
+  Index,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 
 export abstract class BaseCollection extends BaseEntity {
-  @ApiProperty()
-  @PrimaryGeneratedColumn('uuid', { name: 'id' })
+  @ApiProperty({
+    type: String,
+    description: 'ID único do registro',
+    example: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+  })
+  @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @ApiProperty({ type: Date })
-  @CreateDateColumn({
-    type: 'timestamp',
+  @ApiProperty({
+    type: Date,
+    description: 'Data de criação do registro',
+    example: '2024-01-15T10:30:00.000Z',
   })
-  @IsDate()
-  createdAt: Date;
+  @CreateDateColumn({ type: 'timestamp' })
+  createdAt: string;
 
-  @ApiProperty({ type: Date })
-  @UpdateDateColumn({
-    type: 'timestamp',
-    select: false,
+  @ApiProperty({
+    type: Date,
+    description: 'Data da última atualização do registro',
+    example: '2024-01-15T14:45:00.000Z',
   })
-  @IsDate()
-  updatedAt: Date;
+  @UpdateDateColumn({ type: 'timestamp' })
+  updatedAt: string;
+
+  @ApiProperty({
+    type: String,
+    description: 'Data de exclusão lógica do registro',
+    example: '2024-01-20T08:00:00.000Z',
+    nullable: true,
+  })
+  @Column({ type: 'timestamp', nullable: true, default: null })
+  deleteAt: string | null;
+
+  @ApiProperty({
+    type: Boolean,
+    description: 'Indica se o registro está ativo',
+    example: true,
+  })
+  @Index()
+  @Column({ type: 'bool', default: true })
+  active: boolean;
 }

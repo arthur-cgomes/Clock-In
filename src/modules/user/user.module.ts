@@ -4,6 +4,7 @@ import { UserController } from './user.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entity/user.entity';
 import { PassportModule } from '@nestjs/passport';
+import { RolesGuard } from '../../common/guards/roles.guard';
 
 @Module({
   imports: [
@@ -11,7 +12,7 @@ import { PassportModule } from '@nestjs/passport';
     PassportModule.register({ defaultStrategy: 'jwt', session: false }),
   ],
   controllers: [UserController],
-  providers: [UserService],
+  providers: [UserService, RolesGuard],
   exports: [UserService],
 })
 export class UserModule {}
